@@ -2,6 +2,8 @@ package com.example.productimageapp
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.productimageapp.databinding.ActivityMainBinding
@@ -11,27 +13,46 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showList(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showList(intent)
+    }
+
+    private fun showList(input: Intent) {
+        val config = BenchmarkIntent.readConfig(input)
+        val runId = BenchmarkIntent.readRunId(input)
+        val screenStart = SystemClock.elapsedRealtime()
+        Log.i(MetricListener.TAG,
+            "BENCH|run=$runId|event=start|count=${config.safeCount}" +
+                "|mode=${config.safeMode}|elapsed=$screenStart")
+
+        // TC02 opens a fresh list in the same process, without clearing Coil's cache.
+        if (::binding.isInitialized) binding.recyclerView.adapter = null
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupImageList(config, runId, screenStart)
+    }
 
-        val adapter = ImageAdapter { item ->
-            startActivity(
-                Intent(this, DetailActivity::class.java)
-                    .putExtra("url", item.detailUrl)
-            )
+    private fun setupImageList(config: BenchmarkConfig, runId: String, screenStart: Long) {
+        val imageAdapter = ImageAdapter(runId, screenStart) { item ->
+            openDetail(item, runId)
         }
-        binding.recyclerView.layoutManager = LinearLayoutManager(this)
-        binding.recyclerView.adapter = adapter
-
-
-        val count = intent.getIntExtra("count", 100)
-        val offset = intent.getIntExtra("seedOffset", 0)
-        val badEvery = intent.getIntExtra("badEvery", 0)
-        val items = ImageRepository.getImages(count + offset).drop(offset).map {
-            if (badEvery > 0 && it.id % badEvery == 0) {
-                it.copy(listUrl = "https://invalid.invalid/img.jpg")
-            } else it
+        binding.recyclerView.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = imageAdapter
         }
-        adapter.submitList(items)
+        imageAdapter.submitList(ImageRepository.getImages(config))
+    }
+
+    private fun openDetail(item: ImageItem, runId: String) {
+        val detailIntent = Intent(this, DetailActivity::class.java)
+            .putExtra(BenchmarkIntent.EXTRA_IMAGE_URL, item.detailUrl)
+            .putExtra(BenchmarkIntent.EXTRA_IMAGE_ID, item.id)
+            .putExtra(BenchmarkIntent.EXTRA_RUN_ID, runId)
+        startActivity(detailIntent)
     }
 }

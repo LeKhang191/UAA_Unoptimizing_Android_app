@@ -1,0 +1,92 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from run import (compare, number, parse_metrics, parse_top_cpu, quantile,
+                 summarize_device, summarize_requests, supports_offline_test)
+
+
+class BenchmarkTests(unittest.TestCase):
+    def test_log_filter(self):
+        log = "\n".join([
+            'I ImgMetric: IMGM|run=abc|id=1|ok=1|ms=12',
+            'I ImgMetric: IMGM|run=other|id=1|ok=0',
+            'I ImgMetric: IMGM|run=abc|id=2|ok=cancel',
+        ])
+        self.assertEqual([row['ok'] for row in parse_metrics(log, 'abc')], ['1', 'cancel'])
+
+    def test_parse_numbers(self):
+        self.assertEqual(number('TOTAL PSS: 12345', r'TOTAL PSS:\s*(\d+)'), 12345)
+        self.assertIsNone(number('missing', r'TOTAL PSS:\s*(\d+)'))
+        self.assertEqual(quantile([1, 2, 3, 4], .95), 4)
+
+    def test_offline_device_transport(self):
+        self.assertTrue(supports_offline_test('emulator-5554'))
+        self.assertTrue(supports_offline_test('USB1234'))
+        self.assertFalse(supports_offline_test('192.168.1.2:5555'))
+        self.assertFalse(supports_offline_test('adb-device._adb-tls-connect._tcp'))
+        self.assertFalse(supports_offline_test(''))
+
+    def test_request_summary(self):
+        rows = [
+            dict(scope='list', ok='1', id='1', t='40', ms='20', src='MEMORY_CACHE', decode_ms='-1'),
+            dict(scope='list', ok='1', id='2', t='50', ms='30', src='NETWORK', decode_ms='10'),
+            dict(scope='list', ok='cancel'),
+            dict(scope='list', ok='0'),
+            dict(scope='detail', ok='1'),
+        ]
+        summary = summarize_requests(rows)
+        self.assertEqual(summary['requests_ok'], 2)
+        self.assertEqual(summary['requests_cancel'], 1)
+        self.assertEqual(summary['requests_error'], 1)
+        self.assertEqual(summary['first_ready_ms'], 40)
+        self.assertEqual(summary['median_ready_ms'], 25)
+        self.assertEqual(summary['median_decode_ms'], 10)
+        self.assertEqual(summary['cache_hit_pct'], 50)
+        self.assertIsNone(summarize_requests([])['first_ready_ms'])
+
+    def test_top_cpu_uses_final_interval(self):
+        header = 'PID USER PR NI VIRT RES SHR S %CPU %MEM TIME+ ARGS'
+        first = '123 u0_a1 20 0 1G 20M 4M S 90.0 0.1 0:02 app'
+        second = '123 u0_a1 20 0 1G 20M 4M S 12.5 0.1 0:03 app'
+        text = '\n'.join([header, first, header, second])
+        self.assertEqual(parse_top_cpu(text, '123'), 12.5)
+        self.assertIsNone(parse_top_cpu(text, '999'))
+        self.assertIsNone(parse_top_cpu('\n'.join([header, first]), '123'))
+        self.assertIsNone(parse_top_cpu(text + '\n' + header, '123'))
+        self.assertEqual(parse_top_cpu(text.replace('12.5', '0.0'), '123'), 0.0)
+
+    def test_top_cpu_android_joined_header(self):
+        header = 'PID USER PR NI VIRT RES SHR S[%CPU] %MEM TIME+ ARGS'
+        first = '8242 u0_a236 10 -10 16G 172M 98M S 173 4.4 0:01.95 app'
+        second = '8242 u0_a236 10 -10 16G 176M 100M S 146 4.5 0:02.40 app'
+        text = '\n'.join([header, first, header, second])
+        self.assertEqual(parse_top_cpu(text, '8242'), 146.0)
+        self.assertEqual(parse_top_cpu(text.replace('146', '0.0'), '8242'), 0.0)
+        self.assertIsNone(parse_top_cpu(text + '\n' + header, '8242'))
+
+    def test_device_summary(self):
+        samples = [dict(pss_kb=100, cpu_pct=20), dict(pss_kb=200, cpu_pct=None)]
+        result = summarize_device(samples, 'Total frames rendered: 10\nJanky frames: 2 (20%)')
+        self.assertEqual(result['sampled_peak_pss_kb'], 200)
+        self.assertEqual(result['sampled_cpu_median_pct'], 20)
+        self.assertEqual(result['sampled_cpu_peak_pct'], 20)
+        self.assertEqual(result['cpu_sample_count'], 1)
+        self.assertEqual(result['jank_pct'], 20)
+        self.assertIsNone(summarize_device([], '')['sampled_peak_pss_kb'])
+
+    def test_comparison(self):
+        rows = [
+            dict(app=app, tc='TC01', phase='cold', count=100, mode='NORMAL',
+                 repeat=1, review='MANUAL_REVIEW_REQUIRED', first_ready_ms=ms)
+            for app, ms in [('UAA', 100), ('OAA', 50)]
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            compare(rows, out)
+            self.assertIn('100.0,50.0,50.0', (out / 'TC08-comparison.csv').read_text())
+            self.assertTrue((out / 'TC08-first_ready_ms.svg').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
