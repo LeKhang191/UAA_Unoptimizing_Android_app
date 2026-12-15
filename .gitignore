@@ -29,3 +29,9 @@ apk/
 # Local benchmark outputs
 /benchmark-results/
 /benchmark/__pycache__/
+
+/benchmark-cpu-v4/
+
+/benchmark-final/
+
+/benchmark-validation-v3/
