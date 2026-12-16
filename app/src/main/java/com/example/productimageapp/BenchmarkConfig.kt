@@ -15,6 +15,7 @@ data class BenchmarkConfig(
         if (normalized in SUPPORTED_MODES) normalized else NORMAL
     }
     val safeVersion = version.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(40)
+    // Fault Injection: uu tien badEvery, neu BROKEN_URL thi mac dinh loi moi 2 ID.
     val errorInterval = when {
         badEvery > 0 -> badEvery
         safeMode == BROKEN_URL -> 2

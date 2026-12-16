@@ -5,8 +5,8 @@ import okhttp3.Call
 import okhttp3.EventListener as HttpEventListener
 import java.io.IOException
 
-/** OkHttp call elapsed time (includes redirects/connection/body; not pure wire time).
- * Tags are local metadata, not HTTP headers. Cache hits have no HTTP measurement.
+/** Do HTTP call (redirect/ket noi/body), khong phai thoi gian truyen thuan tuy.
+ * Tag la metadata cuc bo; cache hit khong can HTTP call moi.
  */
 class HttpMetrics(private val metrics: MetricListener?) : HttpEventListener() {
     private var callStartedAt = 0L
@@ -16,6 +16,7 @@ class HttpMetrics(private val metrics: MetricListener?) : HttpEventListener() {
         callStartedAt = SystemClock.elapsedRealtime()
     }
 
+    // Cong byte response body do OkHttp bao cao, khong tinh toan bo TCP/TLS.
     override fun responseBodyEnd(call: Call, byteCount: Long) {
         responseBytes += byteCount
     }

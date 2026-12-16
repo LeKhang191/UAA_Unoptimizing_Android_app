@@ -27,6 +27,7 @@ output-metadata.json
 
 apk/
 # Local benchmark outputs
+/benchmark-lite*/
 /benchmark-results/
 /benchmark/__pycache__/
 

@@ -2,7 +2,7 @@ package com.example.productimageapp
 
 import android.content.Intent
 
-/** Translates external ADB parameters into the app's benchmark configuration. */
+/** Chuyen tham so ADB thanh BenchmarkConfig de Repository su dung. */
 internal object BenchmarkIntent {
     private const val EXTRA_COUNT = "count"
     private const val LEGACY_COUNT = "IMAGE_COUNT"
@@ -15,7 +15,7 @@ internal object BenchmarkIntent {
     const val EXTRA_IMAGE_URL = "url"
 
     fun readConfig(intent: Intent): BenchmarkConfig = BenchmarkConfig(
-        // Both existing branches use different names for the image count.
+        // Ho tro ca ten tham so moi count va ten cu IMAGE_COUNT.
         count = intent.getIntExtra(EXTRA_COUNT,
             intent.getIntExtra(LEGACY_COUNT, BenchmarkConfig.DEFAULT_COUNT)),
         offset = intent.getIntExtra(EXTRA_OFFSET, 0),

@@ -4,7 +4,7 @@ import android.widget.ImageView
 import coil.load
 import coil.size.Size
 
-/** Shared loading states and instrumentation for list and detail images. */
+/** Extension Function dung chung pipeline tai anh va do hieu nang cho list/detail. */
 internal fun ImageView.loadMeasuredImage(
     url: String?,
     imageId: Int,
@@ -16,9 +16,10 @@ internal fun ImageView.loadMeasuredImage(
     load(url) {
         placeholder(android.R.drawable.ic_menu_gallery)
         error(android.R.drawable.ic_dialog_alert)
+        // Listener nhan ket qua Coil; tag lien ket cung metrics voi tang HTTP.
         listener(metrics)
         tag(MetricListener::class.java, metrics)
-        // The baseline decodes the original image, regardless of view size.
+        // Baseline: yeu cau decode kich thuoc goc, khong downsample theo ImageView.
         size(Size.ORIGINAL)
     }
 }

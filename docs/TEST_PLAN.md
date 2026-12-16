@@ -1,14 +1,14 @@
 # Test plan — Đề tài 02
 
-Thực hiện cùng thiết bị, phiên bản OS, debug build, độ sáng, refresh rate, mạng, bộ seed, thời gian quan sát và số swipe. Ghi nhận cả UAA và OAA, tối thiểu 3 lần; tránh thiết bị quá nóng. Mỗi run ghi PASS/FAIL/BLOCKED kèm log/screenshot, không đánh đồng thiếu log với PASS.
+Thực hiện cùng thiết bị, phiên bản OS, debug build, độ sáng, refresh rate, mạng, bộ seed, thời gian quan sát và số swipe. Ghi nhận cả UAA và OAA, tối thiểu 3 lần; tránh thiết bị quá nóng. Mặc định Lite chạy 3 vòng (84 phase), chờ 15 giây; nếu request chưa hoàn thành thì tăng thời gian đồng nhất. Chỉ lưu 2 CSV và 3 SVG; nếu cần bằng chứng log/screenshot, thu riêng. Mỗi run ghi PASS/FAIL/BLOCKED kèm minh chứng, không đánh đồng thiếu log với PASS.
 
 | TC | Kịch bản | Điều kiện kiểm tra thủ công / minh chứng |
 |---|---|---|
 | TC01 | `pm clear`, mở 100 ảnh | Ảnh đúng, placeholder rồi ảnh thật; ít nhất một thành công, log first-ready, PSS. Mở detail, kiểm tra log `scope=detail` và quay lại. |
 | TC02 | Cold-prime, mở lại cùng process, force-stop rồi mở | Xác nhận PID giữ nguyên ở memory-warm và đổi ở disk-restart; so sánh `MEMORY_CACHE`, `DISK`, `NETWORK`; UAA không có memory/disk hit. |
-| TC03 | 8 swipe nhanh | Quan sát ảnh không gán nhầm item, UI phản hồi; số cancel, request trùng, jank/framestats. Nếu cần quay video riêng để kiểm tra ảnh sai. |
-| TC04 | Ảnh 3840×2160 cùng seed ở hai app | Bitmap OAA nhỏ hơn theo view, so decode/fetch/HTTP/PSS/jank, kiểm tra cả detail. |
-| TC05 | Prime online; tắt cả Wi-Fi và data, warm/restart, offset 10000 | Emulator cục bộ hoặc USB ADB, xác minh thật sự mất mạng; ảnh OAA đã cache hiển thị, ảnh mới lỗi có placeholder/error; UAA không cache. Khôi phục mạng. |
+| TC03 | 8 swipe nhanh | Quan sát ảnh không gán nhầm item, UI phản hồi; số cancel, request trùng, jank/số frames. Nếu cần quay video riêng để kiểm tra ảnh sai. |
+| TC04 | Ảnh 3840×2160 cùng seed ở hai app | Bitmap OAA nhỏ hơn theo view, so decode/HTTP Data/Bitmap Memory/PSS, kiểm tra cả detail. |
+| TC05 | Prime online; tắt cả Wi-Fi và data, warm/restart, offset 10000 | Emulator tự tắt/khôi phục Wi-Fi và data; USB ADB dùng --manual-network, xác minh default network và prime online; ảnh OAA đã cache hiển thị, ảnh mới lỗi có placeholder/error; UAA không cache. Khôi phục mạng. |
 | TC06 | URL `.invalid` xen kẽ URL đúng | Ảnh lỗi hiện fallback, ảnh đúng vẫn hiển thị; cuộn và mở detail không treo; log error; timeout đã cấu hình. Đây là nhánh URL lỗi của yêu cầu “URL lỗi hoặc máy chủ chậm”. |
 | TC07 | 100, 500, 1000, cùng swipe | Kiểm tra count từ BENCH marker; không coi toàn bộ item đã tải; so latency/PSS/jank. Cuộn đến cuối riêng để kiểm tra dataset nếu cần. |
 | TC08 | Tổng hợp cặp TC01–07 | Kiểm tra CSV/SVG, loại run không hợp lệ có giải thích, phân tích median, biến động, đánh đổi: disk cache tốn storage, thumbnail giảm chi tiết, cache có nguy cơ stale. |

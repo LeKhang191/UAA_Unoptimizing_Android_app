@@ -15,23 +15,27 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Nếu nhiều thiết bị kết nối, đặt `ANDROID_SERIAL` hoặc ngắt các thiết bị khác. Giữ màn hình sáng, mở khóa, hướng dọc, tắt Battery Saver, cùng refresh rate và cùng mạng. TC05 dùng Emulator cục bộ hoặc USB ADB; wireless debugging sẽ mất kết nối khi tắt Wi-Fi. Với Emulator, chỉ tắt mạng bên trong Android, không tắt mạng laptop. Không chạy Profiler đồng thời với benchmark trừ khi thực hiện phép đo Profiler riêng.
 
-## Chạy
+## Chạy benchmark Lite (TC01–TC08)
 
-Tại một trong hai repo UAA hoặc OAA (cùng script, hỗ trợ Emulator cục bộ và USB, chạy được cả hai app):
+Tại một trong hai repo UAA hoặc OAA (chỉ cần chạy một lần, script chung đo cả hai APK):
 
 ```bash
 python -m unittest discover -s benchmark -v
-# Smoke test (xóa data của hai app thử nghiệm):
-python benchmark/run.py --confirm-clear-data --tc TC01 TC06 TC08 --repeat 1 --wait 35
-# Toàn bộ kịch bản online; 3 lần lặp, đổi thứ tự UAA/OAA qua mỗi lần:
-python benchmark/run.py --confirm-clear-data --repeat 3 --wait 35
-# Offline + so sánh, cần Emulator cục bộ hoặc USB và thao tác tắt/bật Wi-Fi + mobile data theo prompt:
-python benchmark/run.py --confirm-clear-data --tc TC05 TC08 --repeat 3 --wait 35
-# Toàn bộ, gồm offline tương tác:
-python benchmark/run.py --confirm-clear-data --tc TC01 TC02 TC03 TC04 TC05 TC06 TC07 TC08 --repeat 3 --wait 35
+# Mặc định: 3 vòng, đủ 84 phase, 15 giây/phase, 8 swipe, chu kỳ ngủ lấy mẫu 2 giây.
+python benchmark/run.py --confirm-clear-data
+# Smoke test (4 phase, không thay đổi mạng):
+python benchmark/run.py --confirm-clear-data --tc TC01 TC06 TC08 --repeat 1
+# USB ADB hoặc Emulator không hỗ trợ tự động bật/tắt radio:
+python benchmark/run.py --confirm-clear-data --manual-network
+# Chỉ chạy online (không TC05):
+python benchmark/run.py --confirm-clear-data --tc TC01 TC02 TC03 TC04 TC06 TC07 TC08
+# Tổng hợp lại CSV cũ hoặc Lite, không cần ADB (thư mục đích mới):
+python benchmark/run.py --from-summary /path/to/summary.csv --out benchmark-lite-converted
 ```
 
-`--app UAA` hoặc `--app OAA` chạy riêng, `--swipes 8` và `--sample-interval 2` là mặc định. `--wait` là cửa sổ quan sát sau khi launch/scroll, không phải timeout của HTTP. Không thao tác điện thoại trong phép đo trừ lúc script yêu cầu. `--confirm-clear-data` chỉ xóa dữ liệu hai package thử nghiệm bằng `pm clear`; không xóa logcat toàn hệ thống. Kết quả lưu trong `benchmark-results/<timestamp>-<id>/`, không commit tự động.
+TC05 mặc định tự tắt Wi-Fi và mobile data **bên trong Emulator**, kiểm tra default network và khôi phục trạng thái radio ban đầu trong finally. USB dùng `--manual-network`; wireless ADB không hỗ trợ TC05. Nếu không đọc được trạng thái radio, dùng manual; nếu không xác minh được default network hoặc prime online thất bại, dừng thay vì ghi kết quả offline sai. Ctrl+C một lần cho phép khôi phục mạng và tổng hợp các phase đã hoàn thành; kill -9/mất ADB không thể bảo đảm khôi phục.
+
+`--app UAA` hoặc `--app OAA` chạy riêng (không có cặp so sánh); `--repeat 3 --wait 15 --swipes 8 --sample-interval 2` là mặc định. Cửa sổ quan sát 15s bắt đầu sau launch/scroll, chưa tính thời gian ADB và thao tác. HTTP call timeout vẫn là 30s; nếu nhiều request chưa hoàn tất, tăng `--wait 35` đồng nhất. `--confirm-clear-data` cho phép xóa data các app được chọn; không gỡ APK và không xóa kết quả cũ. Kết quả lưu trong `benchmark-lite/<timestamp>-<id>/`.
 
 ## Tham số ADB (tương thích cả hai nhánh cũ)
 
@@ -50,11 +54,16 @@ adb logcat -s ImgMetric:I
 
 ## Kết quả và giới hạn
 
-- `summary.csv`: mỗi dòng một phase/lần lặp. `requests.csv`: từng request; `samples.csv`: snapshot PSS/CPU; `gfxinfo.txt`, `framestats.txt`, `logcat.txt`, `screen.png`, `launch.txt`, metadata.
-- `TC08-comparison.csv` và SVG: median các lần chạy có cặp UAA/OAA cùng TC/phase/count; bỏ run thiếu process/log rõ ràng. Không tự gán PASS. Giá trị trống là không đo được; không thay bằng 0. Tỷ lệ cải thiện cho chỉ số thấp-tốt = `(UAA-OAA)/UAA*100`; cache hit cao-tốt dùng dấu ngược; UAA=0 thì không tính % (dùng điểm phần trăm).
-- `first_ready_ms`: từ bắt đầu dựng màn hình tới callback thành công đầu tiên; không phải thời gian pixel xuất hiện trên panel. `ms`: từ tạo listener tới callback. `fetch_ms`, `decode_ms`: stage Coil; decode có thể bao gồm đọc stream mạng, fetch có thể bao gồm ghi disk. `http_ms`: OkHttp call elapsed, gồm queue/redirect/kết nối/đọc body, có thể chồng thời gian với decode/fetch; không cộng ba chỉ số. `http_bytes`: byte body OkHttp quan sát, không phải toàn bộ traffic TCP/TLS. `-1` = không có callback stage/HTTP hoặc chưa hoàn tất khi log. `kb`: allocation của từng bitmap, không phải RAM process.
-- `sampled_peak_pss_kb`: max mẫu PSS sau `am start -W`, không phải đỉnh tuyệt đối (có thể bỏ lỡ lúc launch/giữa mẫu); dùng Memory Profiler riêng nếu cần. CPU là snapshot `dumpsys cpuinfo` (cửa sổ đo của hệ thống, có thể vượt 100% đa nhân). Frame/jank lấy từ gfxinfo, không suy ra FPS trực tiếp; xem framestats/Profiler để đánh giá sâu. Instrumentation và ADB sampling cũng có overhead, giống nhau ở hai bản.
-- TC07 tạo 100/500/1000 item nhưng RecyclerView tải theo nhu cầu. Với cùng 8 swipes, đây là đo cùng workload nhìn thấy, không phải tải toàn bộ 1000 ảnh. Nếu muốn đo full traversal, thiết kế số swipe khác và báo cáo riêng. Không coi số item là số request.
-- Picsum là server/CDN bên ngoài. Cache cold ở đây chỉ là cache app; không đảm bảo CDN lạnh. Ghi rõ Wi-Fi, thiết bị, refresh rate, thời gian, kích thước ảnh, cache source. TC04 dùng cùng URL 4K để giảm khác biệt thumbnail; TC01/TC07 đo tổng thể thumbnail + decode + cache. Cache hit trên TC02/TC05 chứng minh qua `src`, không dựa vào tốc độ đơn thuần. Timeout 30s và mạng chậm có thể khiến cửa sổ đo chưa đủ; tăng `--wait` đồng nhất. Không kết luận nếu server lỗi hoặc mất mẫu.
+Chỉ xuất đúng năm file (không lưu screenshot, log thô, metadata JSON, samples, requests hay framestats riêng):
 
-Đề yêu cầu kết quả thật, APK, báo cáo, video. Chạy trên Emulator hoặc máy thật, ghi rõ môi trường, xem ảnh/log và ghi PASS/FAIL theo `docs/TEST_PLAN.md` trước khi đưa số liệu vào báo cáo. Không có kết quả giả lập trong repository.
+- `summary.csv`: từng phase/lần lặp, UAA và OAA chia thành hai nhóm; giữ định danh run, PID, số mẫu và trạng thái Review để đối chứng.
+- `TC08-comparison.csv`: cột UAA/OAA cạnh nhau, đơn vị riêng; tối đa 68 dòng chỉ số chọn lọc nếu chạy tất cả TC01–07.
+- `TC08-first_ready_ms.svg`, `TC08-sampled_peak_pss_kb.svg` (hiển thị MiB), `TC08-jank_pct.svg`: biểu đồ so sánh median theo cặp cùng repetition/phase/cấu hình.
+
+14 chỉ số: First Image Ready, Median Image Ready, Decode Time (ms), HTTP Data (KiB), Bitmap Memory và Peak RAM (PSS) (MiB), Peak CPU và Jank Rate (%), Total Frames, Cache Hit Rate (%), Memory Cache Hits, Disk Cache Hits, Successful Requests và Failed Requests (requests). HTTP Data và Bitmap Memory là trung vị trên ảnh tải thành công; không phải tổng traffic/RAM process.
+
+Paired Runs là số cặp có dữ liệu cho chỉ số đó, không mặc định là 3. Ô trống là thiếu dữ liệu, không thay bằng 0. Improvement (%) cho chỉ số thấp-tốt = (UAA−OAA)/UAA×100; baseline 0 để trống. Cache Hit dùng Difference (pp) = OAA−UAA. Số request và frame chỉ mô tả workload, không gán phần trăm cải thiện. Jank cần xem số frames thực tế. Peak RAM/CPU là đỉnh **ghi nhận được**, không phải đỉnh tuyệt đối. CPU sử dụng khoảng cuối 1 giây của Android top (có thể vượt 100% trên đa nhân).
+
+First Image Ready tính đến callback thành công đầu tiên, không phải thời gian pixel xuất hiện; Decode có thể gồm đọc stream; HTTP Data chỉ body được OkHttp quan sát. TC07 tạo 100/500/1000 item, không đồng nghĩa tải tất cả ảnh. TC04 giữ cùng URL 4K để so downsampling; TC01/TC07 đo hiệu quả tổng thể. Picsum là CDN ngoài, cache cold chỉ là cache app.
+
+Không tự gán PASS. Review cần kiểm tra thủ công; mất PID/log, sai marker hoặc kết nối lại khi offline bị loại khỏi so sánh. Lite không lưu bằng chứng thô nên quay video/chụp hoặc dùng Profiler riêng khi cần điều tra sâu. Không chạy Profiler đồng thời với benchmark. Xem `docs/TEST_PLAN.md` để kiểm chứng thực nghiệm. Không có số liệu giả trong repository.

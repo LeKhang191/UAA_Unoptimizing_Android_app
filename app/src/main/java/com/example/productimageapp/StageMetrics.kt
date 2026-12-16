@@ -9,7 +9,7 @@ import coil.fetch.Fetcher
 import coil.request.ImageRequest
 import coil.request.Options
 
-/** Coil 2.7 EventListener: fetch may read disk or network; decode may include streamed I/O. */
+/** Do fetch/decode; cac stage co the chong lan, khong cong truc tiep. */
 class StageMetrics(private val metrics: MetricListener?) : EventListener {
     private var fetchStartedAt = 0L
     private var decodeStartedAt = 0L

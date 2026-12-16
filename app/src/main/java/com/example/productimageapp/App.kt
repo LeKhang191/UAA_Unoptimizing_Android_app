@@ -14,12 +14,13 @@ class App : Application(), ImageLoaderFactory {
         .eventListenerFactory(EventListener.Factory { request ->
             StageMetrics(request.listener as? MetricListener)
         })
-        // Keep both caches disabled for a reproducible baseline.
+        // Baseline: tat Memory Cache va Disk Cache cua Coil.
         .memoryCachePolicy(CachePolicy.DISABLED)
         .diskCachePolicy(CachePolicy.DISABLED)
         .build()
 
     private fun createHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        // Tag la metadata cuc bo, lien ket HTTP call voi dung request anh.
         .eventListenerFactory { call ->
             HttpMetrics(call.request().tag(MetricListener::class.java))
         }

@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
             "BENCH|run=$runId|event=start|count=${config.safeCount}" +
                 "|mode=${config.safeMode}|elapsed=$screenStart")
 
-        // TC02 opens a fresh list in the same process, without clearing Coil's cache.
+        // TC02 bind lai danh sach trong cung process, khong xoa cache cua Coil.
         if (::binding.isInitialized) binding.recyclerView.adapter = null
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
         imageAdapter.submitList(ImageRepository.getImages(config))
     }
 
+    // Callback tu Adapter: truyen URL, ID va runId, khong truyen Bitmap qua Intent.
     private fun openDetail(item: ImageItem, runId: String) {
         val detailIntent = Intent(this, DetailActivity::class.java)
             .putExtra(BenchmarkIntent.EXTRA_IMAGE_URL, item.detailUrl)

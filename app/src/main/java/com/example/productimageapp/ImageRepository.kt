@@ -1,14 +1,17 @@
 package com.example.productimageapp
 
+// Singleton Repository: tao metadata va URL, khong tai anh hay decode.
 object ImageRepository {
     private const val BASE_URL = "https://picsum.photos/seed"
     private const val BROKEN_URL = "https://invalid.invalid/img.jpg"
+    // Baseline: list va detail deu yeu cau anh lon o che do NORMAL.
     private const val ORIGINAL_SIZE = "4000/2700"
     private const val HIGH_RES_SIZE = "3840/2160"
 
     fun getImages(count: Int): List<ImageItem> = getImages(BenchmarkConfig(count = count))
 
     fun getImages(config: BenchmarkConfig): List<ImageItem> {
+        // TC04 dung cung URL 4K o ca hai app de danh gia downsampling.
         val highResolution = config.safeMode == BenchmarkConfig.HIGH_RES
         val imageSize = if (highResolution) HIGH_RES_SIZE else ORIGINAL_SIZE
 
@@ -26,7 +29,7 @@ object ImageRepository {
 
     private fun imageUrl(id: Int, size: String, version: String): String {
         val url = "$BASE_URL/$id/$size"
-        // Versioned URLs let us demonstrate cache invalidation without clearing all data.
+        // Cache Busting: doi version tao URL moi, khong tu dong xoa cache cu.
         return if (version.isEmpty()) url else "$url?v=$version"
     }
 }
